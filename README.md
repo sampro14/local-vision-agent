@@ -184,12 +184,6 @@ test the start/reuse/stop cycle and the CLI.
 - Approval requests over the API instead of all-or-nothing
 - Eval set: fixed tasks scored per model, to compare coder / VL / distill setups
 
-## Credits
+## Licence
 
-The idea of a small local agent over per-port model servers came from
-[Shibu-Patil/localagentwithcolibri](https://github.com/Shibu-Patil/localagentwithcolibri).
-This project is a separate implementation. It also uses
-[llama.cpp](https://github.com/ggml-org/llama.cpp) and
-[Colibri](https://github.com/JustVugg/colibri).
-
-MIT licence.
+MIT
