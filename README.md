@@ -1,10 +1,18 @@
 # local-vision-agent
 
-A local coding agent that works with **vision models** (Qwen3-VL) and
+A coding agent that works with **vision models** (Qwen3-VL) and
 **RL-distilled reasoning models** (DeepSeek-R1 distills, QwQ, Qwen3 thinking),
-on your own machine. It reads and edits files, runs commands after you
-approve them, looks at screenshots, and asks a reasoning model for help on
-hard problems. It runs as a CLI or an HTTP API.
+with **any model provider**: models on your own machine (llama.cpp, Colibri,
+Ollama, LM Studio, vLLM) or hosted APIs (OpenAI, Anthropic, Gemini,
+OpenRouter, Groq, DeepSeek, DashScope and more). It reads and edits files,
+runs commands after you approve them, looks at screenshots, and asks a
+reasoning model for help on hard problems. It runs as a CLI or an HTTP API.
+
+```sh
+pip install -e .
+lva chat -m ollama:qwen3-vl:8b                                    # local, no config file
+lva chat -m openrouter:qwen/qwen3-vl-8b-instruct --reasoner deepseek:deepseek-reasoner
+```
 
 ```
             ┌────────────── lva (CLI / HTTP API) ──────────────┐
@@ -15,8 +23,11 @@ hard problems. It runs as a CLI or an HTTP API.
           (llama.cpp/Colibri)   (llama.cpp + mmproj)   (llama.cpp, thinking)
 ```
 
-Every model is an OpenAI-compatible server on its own port. `lva` starts a
-model when it is first needed and keeps it running for the next run.
+A model is either a server `lva` runs for you (llama.cpp or Colibri, one per
+port, started when first needed and kept for the next run) or an endpoint
+that already exists, reached through a provider adapter. Both look the same
+to the agent, so you can mix them: a local coder, a hosted vision model, a
+local reasoner.
 
 ## Why
 
@@ -45,10 +56,22 @@ git clone https://github.com/sampro14/local-vision-agent.git
 cd local-vision-agent
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-cp config.example.yaml config.yaml
 ```
 
-You also need a model server:
+Then pick one of these:
+
+- **No config at all:** `lva chat -m PROVIDER:MODEL`. `lva providers` lists
+  the providers and whether their key is set. `lva models PROVIDER` lists the
+  provider's models.
+- **A short config:** `lva init` asks for a provider and model (plus optional
+  vision and reasoning models) and writes `config.yaml`.
+- **Full control:** `cp config.example.yaml config.yaml` and edit it.
+
+Keys come from environment variables (`OPENROUTER_API_KEY`,
+`ANTHROPIC_API_KEY`, ...) or a `.env` file next to `config.yaml`. They never
+need to be in the config itself.
+
+To run models on your own machine you need a model server:
 
 - **llama.cpp** (recommended): `brew install llama.cpp` on macOS, or build it
   from [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) with CUDA
@@ -58,8 +81,8 @@ You also need a model server:
   on small RAM. Clone it into `./colibri`, import a GGUF and use
   `backend: colibri`. Colibri doesn't run Qwen3-VL as a chat model, so use
   llama.cpp for that one.
-- **Any OpenAI-compatible API** (OpenAI, OpenRouter, vLLM, Ollama) with
-  `backend: openai`.
+- **Ollama, LM Studio or vLLM**, already running: use `ollama:MODEL`,
+  `lmstudio:MODEL` or `vllm:MODEL`. `lva` doesn't start these.
 
 ## Use
 
@@ -70,15 +93,68 @@ lva chat -w ~/code/my-game -m qwen3vl        # another folder, start on Qwen3-VL
 lva chat -p "why does test_add fail? fix it" -y
 lva chat -p "does this render match the brief?" -i render.png -m qwen3vl
 lva chat -m r1 --show-reasoning              # watch the distilled model think
+lva chat -m groq:qwen/qwen3-32b --vision-model gemini:gemini-flash-latest
+lva providers / lva models openrouter        # what you can plug in
 lva start r1 / lva stop                      # manage servers yourself
 lva serve --port 7070                        # HTTP API
 ```
 
-REPL commands: `/models`, `/model ID`, `/image PATH [question]`,
+REPL commands: `/models`, `/model ID` (or `/model PROVIDER:MODEL`), `/image PATH [question]`,
 `/approve on|off`, `/clear`, `/exit`.
 
 `write_file`, `edit_file` and `run_command` ask before running. Use `-y`
 or `/approve on` to allow them all. Every path is confined to the workspace.
+
+## Providers
+
+| provider | key env var | notes |
+|---|---|---|
+| `openai` | `OPENAI_API_KEY` | |
+| `anthropic` | `ANTHROPIC_API_KEY` | native Messages API: tools, images, extended thinking |
+| `gemini` | `GEMINI_API_KEY` | Gemini's OpenAI-compatible endpoint |
+| `openrouter` | `OPENROUTER_API_KEY` | many models with one key |
+| `groq`, `together`, `fireworks`, `deepseek`, `mistral`, `xai`, `moonshot` | `<NAME>_API_KEY` | |
+| `dashscope` | `DASHSCOPE_API_KEY` | Alibaba Model Studio, hosted Qwen incl. Qwen3-VL (international endpoint) |
+| `ollama`, `lmstudio`, `vllm`, `llama-server` | none | servers you started yourself |
+
+`<NAME>_BASE_URL` moves a provider without editing anything, e.g.
+`OLLAMA_BASE_URL=http://gpu-box:11434/v1` or `DASHSCOPE_BASE_URL=...` for
+another region.
+
+Whether a model can see or thinks is guessed from its name (`vl`, `vision`,
+`gpt-4o`, `claude`, `gemini` → vision; `r1`, `qwq`, `reasoner`, `thinking`,
+`o3` → thinking). Override the guess with `--vision` / `--thinking` or
+`vision:` / `thinking:` in the config.
+
+**Any other OpenAI-compatible endpoint** needs no code. Add it to the config
+and use it like a built-in:
+
+```yaml
+providers:
+  corp:
+    base_url: https://llm.corp.example/v1
+    api_key_env: CORP_LLM_KEY
+    native_tools: true            # it supports the OpenAI `tools` field
+    extra_headers: {X-Team: games}
+    extra_query: {api-version: "2024-10-21"}   # e.g. Azure
+```
+
+`lva chat -m corp:some-model`, or `provider: corp` in a model entry.
+
+**An API that isn't OpenAI-compatible** needs a small adapter: subclass
+`lva.providers.Provider`, implement `chat()`, and expose it as a plugin. The
+plugin is a Python package with an entry point in the `lva.providers` group.
+`examples/lva-plugin-template/` is a working one:
+
+```toml
+[project.entry-points."lva.providers"]
+myapi = "my_package:MyAPIProvider"
+```
+
+After `pip install` it, use `backend: myapi` in a model entry. Adapters
+receive the conversation in OpenAI chat format and return a `ChatResult`.
+Every other part of the agent stays the same: tools, approvals, image
+delegation and reasoning separation.
 
 ## Configuration
 
@@ -104,10 +180,15 @@ models:
 
 | key | meaning |
 |---|---|
-| `backend` | `llamacpp`, `colibri` or `openai` |
+| `provider` | a preset (`openrouter`, `anthropic`, `ollama`, ... or your own); fills in the fields below |
+| `backend` | `llamacpp`, `colibri` (servers lva starts), `openai`, `anthropic`, or a plugin |
 | `gguf` / `mmproj` / `hf` | llama.cpp weights: local files, or `org/repo:QUANT` |
 | `model_dir` | Colibri: the imported model folder |
-| `base_url`, `api_key`, `model_id` | where and as what to call the model |
+| `base_url`, `model_id` | where and as what to call the model |
+| `api_key_env` / `api_key` | the variable that holds the key (preferred), or the key itself |
+| `extra_headers`, `extra_body`, `extra_query` | anything else the endpoint wants on each request |
+| `temperature` | `null` to send none (some reasoning APIs reject it) |
+| `thinking_budget` | Anthropic extended-thinking tokens when `thinking: true` |
 | `vision` | the model accepts images |
 | `thinking` | `false` asks the server to switch thinking off (`--reasoning-budget 0`, `enable_thinking: false`); stray `<think>` is still stripped |
 | `native_tools` | send the OpenAI `tools` array instead of the compact XML contract (use for hosted APIs) |
@@ -135,6 +216,8 @@ curl -s localhost:7070/sessions -d '{"workspace": ".", "model": "coder", "auto_a
 curl -sN localhost:7070/sessions/SID/chat -d '{"message": "list the python files"}' -H 'content-type: application/json'
 ```
 
+`model` can be a configured id or a `PROVIDER:MODEL` reference.
+
 Endpoints: `GET /health`, `GET /models`, `POST /models/{id}/start`,
 `POST /sessions`, `POST /sessions/{id}/chat`, `POST /sessions/{id}/model`,
 `POST /sessions/{id}/cancel`, `DELETE /sessions/{id}`. The API has no one
@@ -145,9 +228,11 @@ with `auto_approve: true`.
 
 | file | job |
 |---|---|
-| `lva/config.py` | YAML → `ModelSpec`s, roles, `${ENV}` expansion, validation |
+| `lva/config.py` | YAML → `ModelSpec`s, `provider:model` references, roles, `${ENV}` expansion, validation |
+| `lva/presets.py` | the built-in providers, capability guesses, `.env` loading |
+| `lva/providers/` | adapters: `openai_compat.py`, `anthropic.py`; the plugin registry in `__init__.py` |
 | `lva/backends.py` | builds the `llama-server` / `coli serve` command; probes, starts, evicts and stops servers (pidfiles in `logs/`) |
-| `lva/llm.py` | streaming `/chat/completions` client; reasoning from every channel; native tool-call deltas |
+| `lva/llm.py` | picks the adapter for a model |
 | `lva/thinking.py` | `split_thinking` for complete replies, `ThinkStream` for live display |
 | `lva/protocol.py` | the compact tool contract and a tolerant parser (XML, JSON, unclosed tags) |
 | `lva/tools.py` | workspace-confined file, search and shell tools with capped output |
@@ -173,7 +258,9 @@ pytest
 
 The tests use scripted fake servers. They cover reasoning separation, tool
 calls inside thinking that must not run, image delegation, native tool calls,
-trimming and the HTTP API. They also start a fake `llama-server` process to
+trimming, the HTTP API, the presets and `provider:model` references, custom
+providers, the Anthropic adapter (including signed thinking blocks during tool
+use) and plugins. They also start a fake `llama-server` process to
 test the start/reuse/stop cycle and the CLI.
 
 ## Roadmap

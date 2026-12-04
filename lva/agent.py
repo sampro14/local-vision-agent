@@ -51,11 +51,14 @@ class Agent:
                                         "look at an image (screenshot, render, diagram)", False, self._view_image)
         self.tools["ask_model"] = Tool("ask_model", {"prompt": "self-contained question", "model?": "role or model id, default reasoner"},
                                        "ask another model, e.g. the reasoner for a hard plan or bug", False, self._ask_model)
-        self.spec = cfg.model(model or cfg.default_model)
+        model = model or cfg.default_model
+        if not model:
+            raise KeyError("no model: pass one (a configured id or PROVIDER:MODEL) or set default_model")
+        self.spec = cfg.model(model)
 
     # -- models -----------------------------------------------------------
     def ready(self, spec: ModelSpec) -> ModelSpec:
-        if self.auto_start and spec.local:
+        if self.auto_start and spec.managed:
             if self.manager.ensure(spec, log=lambda m: self.emit({"type": "status", "text": m})):
                 self.emit({"type": "status", "text": f"{spec.id} is up"})
         return spec
@@ -129,7 +132,7 @@ class Agent:
             if not calls:
                 self.history.append({"role": "assistant", "content": result.content})
                 return self._finish(result.content)
-            self._record_calls(result.content, calls, native)
+            self._record_calls(result.content, calls, native, result.raw)
             for call in calls:
                 if self.cancelled:
                     break
@@ -140,11 +143,14 @@ class Agent:
         self.emit({"type": "answer", "text": text})
         return text
 
-    def _record_calls(self, content: str, calls: list[ToolCall], native: bool) -> None:
+    def _record_calls(self, content: str, calls: list[ToolCall], native: bool, raw: dict | None = None) -> None:
         if native:
-            self.history.append({"role": "assistant", "content": content or None, "tool_calls": [
+            message = {"role": "assistant", "content": content or None, "tool_calls": [
                 {"id": c.id or f"call_{i}", "type": "function",
-                 "function": {"name": c.name, "arguments": json.dumps(c.args)}} for i, c in enumerate(calls)]})
+                 "function": {"name": c.name, "arguments": json.dumps(c.args)}} for i, c in enumerate(calls)]}
+            if raw:
+                message["_raw"] = raw  # the adapter's own form of this turn
+            self.history.append(message)
             for i, c in enumerate(calls):
                 c.id = c.id or f"call_{i}"
         else:
