@@ -53,12 +53,34 @@ models:
   #   port: 8004
   #   ctx: 8192
 
-  # Any OpenAI-compatible API: OpenAI, OpenRouter, vLLM, Ollama (http://127.0.0.1:11434/v1)...
-  cloud:
-    backend: openai
-    base_url: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
-    api_key: ${OPENAI_API_KEY:-}
-    model_id: ${OPENAI_MODEL:-gpt-4.1-mini}
-    ctx: 128000
-    native_tools: true
-    vision: true
+  # Hosted or already-running servers: name a provider (see `lva providers`)
+  # and a model. The key comes from the provider's env var or a .env file.
+  claude:
+    provider: anthropic
+    model_id: claude-sonnet-4-5   # current ids: lva models anthropic
+    thinking: true          # extended thinking; thinking_budget sets the tokens
+
+  qwen-vl-cloud:
+    provider: dashscope
+    model_id: qwen3-vl-plus
+
+  router:
+    provider: openrouter
+    model_id: qwen/qwen3-vl-8b-instruct
+
+  # Without an entry, any provider:model works directly, e.g.
+  #   lva chat -m ollama:qwen3-vl:8b
+  #   lva chat -m groq:qwen/qwen3-32b --vision-model gemini:gemini-flash-latest
+
+# Your own OpenAI-compatible endpoints: then `-m corp:MODEL` or `provider: corp`.
+# providers:
+#   corp:
+#     base_url: https://llm.corp.example/v1
+#     api_key_env: CORP_LLM_KEY
+#     native_tools: true
+#     extra_headers: {X-Team: games}
+#   azure:
+#     base_url: https://YOUR-RESOURCE.openai.azure.com/openai/deployments/YOUR-DEPLOYMENT
+#     api_key_env: AZURE_OPENAI_API_KEY
+#     extra_headers: {api-key: "${AZURE_OPENAI_API_KEY}"}
+#     extra_query: {api-version: "2024-10-21"}
