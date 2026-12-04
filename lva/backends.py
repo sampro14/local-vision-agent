@@ -86,11 +86,11 @@ class ModelManager:
     # -- probing ----------------------------------------------------------
     def probe(self, spec: ModelSpec, timeout: float = 1.5) -> tuple[bool, str]:
         """(ready, detail). A port that serves a *different* model is not ready."""
-        if not spec.local:
-            return True, "hosted"
+        if not spec.managed:
+            return True, "external"
         try:
             with httpx.Client(transport=self.transport, timeout=timeout) as client:
-                r = client.get(f"{spec.url}/models", headers={"Authorization": f"Bearer {spec.api_key}"})
+                r = client.get(f"{spec.url}/models", headers={"Authorization": f"Bearer {spec.key}"})
         except httpx.ConnectError:
             return False, "down"
         except httpx.HTTPError as e:
