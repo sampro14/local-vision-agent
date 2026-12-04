@@ -1,0 +1,15 @@
+config.yaml
+.env
+logs/
+models/
+colibri/
+*.gguf
+*.safetensors
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+.DS_Store

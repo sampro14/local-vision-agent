@@ -1,0 +1,64 @@
+# Copy to config.yaml and edit. Paths are relative to this file.
+# ${VAR} and ${VAR:-default} are read from the environment.
+
+default_model: coder
+keep_running: 2        # servers this tool keeps alive; older ones it started are stopped
+max_steps: 40          # tool-call rounds per task (0 = no limit)
+llama_server: llama-server      # or a full path; LVA_LLAMA_SERVER overrides
+colibri_dir: colibri            # a checkout of github.com/JustVugg/colibri, if you use it
+log_dir: logs
+
+# Jobs the agent can hand off. view_image uses `vision` when the active model
+# cannot see; ask_model uses `reasoner` unless told otherwise.
+roles:
+  vision: qwen3vl
+  reasoner: r1
+
+models:
+  # Main coding model. Any GGUF llama.cpp can run works here.
+  coder:
+    backend: llamacpp
+    hf: unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF:Q4_K_M
+    port: 8001
+    ctx: 16384
+    temperature: 0.2
+
+  # Qwen3-VL: sees images directly. Can also be the main model (/model qwen3vl).
+  qwen3vl:
+    backend: llamacpp
+    hf: unsloth/Qwen3-VL-8B-Instruct-GGUF:Q4_K_M   # also fetches the mmproj
+    # or local files:
+    # gguf: models/Qwen3-VL-8B-Instruct-Q4_K_M.gguf
+    # mmproj: models/mmproj-F16.gguf
+    port: 8002
+    ctx: 16384
+    vision: true
+
+  # RL-distilled reasoning model. It thinks before answering; the thinking is
+  # shown live (--show-reasoning) but never kept in the conversation.
+  r1:
+    backend: llamacpp
+    hf: unsloth/DeepSeek-R1-0528-Qwen3-8B-GGUF:Q4_K_M
+    port: 8003
+    ctx: 32768
+    thinking: true
+    temperature: 0.6
+    start_timeout: 900
+
+  # A model imported into Colibri (python3 colibri/c/tools/gguf_import.py ...).
+  # colibri-coder:
+  #   backend: colibri
+  #   model_dir: models/qwen3-coder-30b-q2k
+  #   model_id: qwen3-coder-30b-colibri
+  #   port: 8004
+  #   ctx: 8192
+
+  # Any OpenAI-compatible API: OpenAI, OpenRouter, vLLM, Ollama (http://127.0.0.1:11434/v1)...
+  cloud:
+    backend: openai
+    base_url: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+    api_key: ${OPENAI_API_KEY:-}
+    model_id: ${OPENAI_MODEL:-gpt-4.1-mini}
+    ctx: 128000
+    native_tools: true
+    vision: true

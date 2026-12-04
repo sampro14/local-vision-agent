@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "local-vision-agent"
+version = "0.1.0"
+description = "A local coding agent for vision (Qwen3-VL) and RL-distilled reasoning models"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Sameer Atram" }]
+requires-python = ">=3.10"
+dependencies = ["httpx>=0.27", "pyyaml>=6", "fastapi>=0.110", "uvicorn>=0.29", "pydantic>=2"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+lva = "lva.cli:main"
+
+[tool.setuptools]
+packages = ["lva"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
