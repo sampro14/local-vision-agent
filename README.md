@@ -1,5 +1,9 @@
 # local-vision-agent
 
+[![CI](https://github.com/sampro14/local-vision-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/sampro14/local-vision-agent/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.10%20to%203.13-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-slategray)](LICENSE)
+
 A coding agent that works with **vision models** (Qwen3-VL) and
 **RL-distilled reasoning models** (DeepSeek-R1 distills, QwQ, Qwen3 thinking),
 with **any model provider**: models on your own machine (llama.cpp, Colibri,
@@ -271,6 +275,14 @@ test the start/reuse/stop cycle and the CLI.
 - Approval requests over the API instead of all-or-nothing
 - Eval set: fixed tasks scored per model, to compare coder / VL / distill setups
 
+## Credits
+
+The idea of a small local agent over per-port model servers came from
+[Shibu-Patil/localagentwithcolibri](https://github.com/Shibu-Patil/localagentwithcolibri).
+This project is a separate implementation. It can run models through
+[llama.cpp](https://github.com/ggml-org/llama.cpp) and
+[Colibri](https://github.com/JustVugg/colibri).
+
 ## Licence
 
-MIT
+[MIT](LICENSE)
